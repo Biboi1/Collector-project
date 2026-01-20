@@ -12,7 +12,7 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, github-actions]
+    branches: [main, github-actions, gitlab-ci]
   pull_request:
     branches: [main]
 
@@ -243,7 +243,7 @@ jobs:
     name: Integration Tests API
     runs-on: ubuntu-latest
     needs: [test-unit-api]
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/github-actions' || github.event_name == 'pull_request'
     services:
       postgres:
         image: postgres:16-alpine
@@ -375,7 +375,7 @@ jobs:
     name: Container Security Scan
     runs-on: ubuntu-latest
     needs: [build-docker]
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -428,7 +428,7 @@ jobs:
     name: Deploy to Staging
     runs-on: ubuntu-latest
     needs: [build-docker, test-unit-api, test-unit-frontend, sast, dependency-scan-php, dependency-scan-npm]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/github-actions'
     environment:
       name: staging
       url: https://staging.collector.shop
@@ -463,7 +463,7 @@ jobs:
     name: Load Tests (k6)
     runs-on: ubuntu-latest
     needs: [deploy-staging]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/github-actions'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -486,7 +486,7 @@ jobs:
     name: Deploy to Production
     runs-on: ubuntu-latest
     needs: [deploy-staging, load-test, build-docker]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/github-actions'
     environment:
       name: production
       url: https://collector.shop
