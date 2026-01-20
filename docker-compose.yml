@@ -1,0 +1,71 @@
+services:
+  # PostgreSQL Database
+  database:
+    image: postgres:16-alpine
+    container_name: collector_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-collector}
+      POSTGRES_USER: ${POSTGRES_USER:-collector}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-collector}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - collector_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-collector}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Symfony API Backend
+  api:
+    build:
+      context: ./collectorshopsymfo
+      dockerfile: Dockerfile
+    container_name: collector_api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-collector}:${POSTGRES_PASSWORD:-collector}@database:5432/${POSTGRES_DB:-collector}?serverVersion=16&charset=utf8
+      APP_ENV: ${APP_ENV:-dev}
+      APP_SECRET: ${APP_SECRET:-changemeinproduction}
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-http://localhost:3000}
+    volumes:
+      - ./collectorshopsymfo:/var/www/html
+      - /var/www/html/vendor
+    ports:
+      - "8080:80"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - collector_network
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./collectorshopnext
+      dockerfile: Dockerfile
+    container_name: collector_frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    volumes:
+      - ./collectorshopnext:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    networks:
+      - collector_network
+
+networks:
+  collector_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
