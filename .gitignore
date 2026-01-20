@@ -1,0 +1,91 @@
+# =============================================================================
+# COLLECTOR.SHOP - GitIgnore
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Environnement / Secrets
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+*.env
+
+# -----------------------------------------------------------------------------
+# IDE / Editeurs
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# -----------------------------------------------------------------------------
+# Symfony (Backend API)
+# -----------------------------------------------------------------------------
+collectorshopsymfo/vendor/
+collectorshopsymfo/var/
+collectorshopsymfo/.env
+collectorshopsymfo/.env.local
+collectorshopsymfo/.env.*.local
+collectorshopsymfo/public/bundles/
+collectorshopsymfo/.php-cs-fixer.cache
+collectorshopsymfo/phpunit.xml
+
+# -----------------------------------------------------------------------------
+# Next.js (Frontend)
+# -----------------------------------------------------------------------------
+collectorshopnext/node_modules/
+collectorshopnext/.next/
+collectorshopnext/out/
+collectorshopnext/.env
+collectorshopnext/.env.local
+collectorshopnext/.env.*.local
+collectorshopnext/coverage/
+collectorshopnext/.pnp
+collectorshopnext/.pnp.js
+collectorshopnext/.yarn/install-state.gz
+collectorshopnext/npm-debug.log*
+collectorshopnext/yarn-debug.log*
+collectorshopnext/yarn-error.log*
+
+# -----------------------------------------------------------------------------
+# Docker
+# -----------------------------------------------------------------------------
+docker-compose.override.yml
+
+# -----------------------------------------------------------------------------
+# Logs et fichiers temporaires
+# -----------------------------------------------------------------------------
+*.log
+*.tmp
+*.temp
+logs/
+tmp/
+
+# -----------------------------------------------------------------------------
+# Tests et couverture
+# -----------------------------------------------------------------------------
+coverage/
+.nyc_output/
+junit.xml
+*.junit.xml
+
+# -----------------------------------------------------------------------------
+# Build artifacts
+# -----------------------------------------------------------------------------
+build/
+dist/
+*.build
+
+# -----------------------------------------------------------------------------
+# Rapports de securite CI/CD
+# -----------------------------------------------------------------------------
+*-report.json
+*-audit.json
+trivy-*.json
+semgrep-*.json
+trufflehog-*.json
+k6-results.json
+lighthouse-report.json
