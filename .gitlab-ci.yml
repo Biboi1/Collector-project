@@ -42,7 +42,7 @@ variables:
 
   # Node/PHP versions
   NODE_VERSION: "20"
-  PHP_VERSION: "8.2"
+  PHP_VERSION: "8.4"
 
 # -----------------------------------------------------------------------------
 # TEMPLATES REUTILISABLES

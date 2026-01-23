@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b1e6f5ecab49774d8beaebf23aaa71f7",
+    "content-hash": "3480dd5a3c012adc5d0ad898959ce524",
     "packages": [
         {
             "name": "doctrine/cache",
@@ -5469,5 +5469,5 @@
         "ext-iconv": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }
