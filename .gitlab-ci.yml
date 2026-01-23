@@ -128,6 +128,7 @@ lint-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
+    - cp .env.example .env || echo "APP_ENV=dev" > .env
     - composer install --no-interaction --prefer-dist
     - echo "🔍 Verification syntaxe PHP..."
     - ./vendor/bin/php-cs-fixer fix --dry-run --diff || true
@@ -159,6 +160,7 @@ test-unit-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
+    - cp .env.example .env || echo "APP_ENV=test" > .env
     - composer install --no-interaction --prefer-dist
     - echo "🧪 Execution des tests unitaires Symfony..."
     # Creer la base de test
@@ -217,6 +219,7 @@ test-integration-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
+    - cp .env.example .env || echo "APP_ENV=test" > .env
     - composer install --no-interaction --prefer-dist
     - php bin/console doctrine:database:create --env=test --if-not-exists || true
     - php bin/console doctrine:schema:update --force --env=test || true
@@ -267,6 +270,7 @@ dependency-scan-php:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
+    - cp .env.example .env || echo "APP_ENV=dev" > .env
     - composer install --no-interaction --prefer-dist
     - echo "🔒 Scan des vulnerabilites Composer..."
     - composer audit --format=json > composer-audit.json || true
