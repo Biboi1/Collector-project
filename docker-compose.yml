@@ -20,6 +20,34 @@ services:
       timeout: 5s
       retries: 5
 
+  # Keycloak (Identity Provider)
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: collector_keycloak
+    command: start-dev
+    environment:
+      # Admin Console
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+
+      # Connexion Base de données
+      KC_DB: postgres
+      # Note: 'database' est le nom du service défini plus haut
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-collector}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-collector}
+
+      # Activation des metrics et healthcheck
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    ports:
+      - "8081:8080" # Mappé sur 8081 car 8080 est pris par l'API Symfony
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - collector_network
+
   # Symfony API Backend
   api:
     build:
