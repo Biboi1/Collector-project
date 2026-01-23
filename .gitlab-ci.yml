@@ -42,7 +42,7 @@ variables:
 
   # Node/PHP versions
   NODE_VERSION: "20"
-  PHP_VERSION: "8.2"
+  PHP_VERSION: "8.4"
 
 # -----------------------------------------------------------------------------
 # TEMPLATES REUTILISABLES
@@ -128,7 +128,7 @@ lint-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
-    - composer install --no-interaction --prefer-dist
+    - composer install --no-interaction --prefer-dist --no-scripts
     - echo "🔍 Verification syntaxe PHP..."
     - ./vendor/bin/php-cs-fixer fix --dry-run --diff || true
   allow_failure: true
@@ -159,7 +159,7 @@ test-unit-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
-    - composer install --no-interaction --prefer-dist
+    - composer install --no-interaction --prefer-dist --no-scripts
     - echo "🧪 Execution des tests unitaires Symfony..."
     # Creer la base de test
     - php bin/console doctrine:database:create --env=test --if-not-exists || true
@@ -217,7 +217,7 @@ test-integration-api:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
-    - composer install --no-interaction --prefer-dist
+    - composer install --no-interaction --prefer-dist --no-scripts
     - php bin/console doctrine:database:create --env=test --if-not-exists || true
     - php bin/console doctrine:schema:update --force --env=test || true
     - echo "🔗 Execution des tests d'integration..."
@@ -267,7 +267,7 @@ dependency-scan-php:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   script:
     - cd collectorshopsymfo
-    - composer install --no-interaction --prefer-dist
+    - composer install --no-interaction --prefer-dist --no-scripts
     - echo "🔒 Scan des vulnerabilites Composer..."
     - composer audit --format=json > composer-audit.json || true
     - composer audit
