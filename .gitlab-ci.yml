@@ -46,7 +46,8 @@ workflow:
     - apt-get update && apt-get install -y git unzip libpq-dev
     - docker-php-ext-install pdo pdo_pgsql
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - cd collectorshopsymfo && cp .env.example .env 2>/dev/null || true
+    - cp collectorshopsymfo/.env.example collectorshopsymfo/.env
+    - cd collectorshopsymfo
     - composer install --no-interaction --prefer-dist
 
 # =============================================================================
