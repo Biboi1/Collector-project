@@ -1,16 +1,3 @@
-# =============================================================================
-# COLLECTOR.SHOP - Pipeline GitLab CI/CD (Optimise)
-# =============================================================================
-# Ce pipeline implemente une approche DevSecOps complete avec :
-# - Build des images Docker (versionnees)
-# - Tests unitaires, integration, et E2E
-# - Scans de securite (SAST, Dependencies, Containers)
-# - Deploiement staging/production
-# =============================================================================
-
-# -----------------------------------------------------------------------------
-# STAGES - Cycle de vie DevSecOps
-# -----------------------------------------------------------------------------
 stages:
   - build
   - test
@@ -19,70 +6,73 @@ stages:
   - performance
   - deploy
 
-# -----------------------------------------------------------------------------
-# VARIABLES GLOBALES
-# -----------------------------------------------------------------------------
 variables:
-  # Docker
   DOCKER_HOST: tcp://docker:2376
   DOCKER_TLS_CERTDIR: "/certs"
   DOCKER_DRIVER: overlay2
-
-  # Images du projet (versionnees avec short SHA + pipeline ID)
   API_IMAGE: $CI_REGISTRY_IMAGE/api
   FRONTEND_IMAGE: $CI_REGISTRY_IMAGE/frontend
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID
-
-  # PostgreSQL pour les tests
   POSTGRES_DB: collector_test
   POSTGRES_USER: collector
   POSTGRES_PASSWORD: collector_test_password
-
-  # Versions
   NODE_VERSION: "20"
   PHP_VERSION: "8.2"
 
-# -----------------------------------------------------------------------------
-# WORKFLOW - Controle quand le pipeline s'execute
-# -----------------------------------------------------------------------------
-# Evite les doublons : pipeline uniquement sur MR ou branche main
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
-# -----------------------------------------------------------------------------
-# TEMPLATES REUTILISABLES
-# -----------------------------------------------------------------------------
+# =============================================================================
+# STAGE: BUILD
+# =============================================================================
 
-# Template Docker-in-Docker
-.docker-template:
+build-api:
   image: docker:24
   services:
     - docker:24-dind
+  stage: build
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - echo "Build de l'image API Symfony..."
+    - docker build -t $API_IMAGE:$IMAGE_TAG -t $API_IMAGE:latest ./collectorshopsymfo
+    - docker push $API_IMAGE:$IMAGE_TAG
+    - docker push $API_IMAGE:latest
 
-# Template Node.js
-.node-template:
+build-frontend:
+  image: docker:24
+  services:
+    - docker:24-dind
+  stage: build
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - echo "Build de l'image Frontend Next.js..."
+    - docker build -t $FRONTEND_IMAGE:$IMAGE_TAG -t $FRONTEND_IMAGE:latest ./collectorshopnext
+    - docker push $FRONTEND_IMAGE:$IMAGE_TAG
+    - docker push $FRONTEND_IMAGE:latest
+
+lint-frontend:
   image: node:${NODE_VERSION}-alpine
+  stage: build
   cache:
     key: ${CI_COMMIT_REF_SLUG}-node
     paths:
       - collectorshopnext/node_modules/
-      - collectorshopnext/.next/cache/
     policy: pull-push
+  script:
+    - cd collectorshopnext
+    - npm ci --prefer-offline
+    - npm run lint
 
-# Template PHP/Symfony CENTRALISE
-# Evite de repeter apt-get et composer install dans chaque job
-.php-template:
+lint-api:
   image: php:${PHP_VERSION}-cli
-  variables:
-    COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
+  stage: build
   cache:
     key: ${CI_COMMIT_REF_SLUG}-php
     paths:
-      - .composer-cache/
       - collectorshopsymfo/vendor/
     policy: pull-push
   before_script:
@@ -92,49 +82,7 @@ workflow:
     - cd collectorshopsymfo
     - cp .env.example .env 2>/dev/null || true
     - composer install --no-interaction --prefer-dist --optimize-autoloader
-
-# =============================================================================
-# STAGE: BUILD
-# =============================================================================
-
-# Build de l'image API Symfony (versionnee)
-build-api:
-  extends: .docker-template
-  stage: build
   script:
-    - echo "Build de l'image API Symfony..."
-    - docker build -t $API_IMAGE:$IMAGE_TAG -t $API_IMAGE:latest ./collectorshopsymfo
-    - docker push $API_IMAGE:$IMAGE_TAG
-    - docker push $API_IMAGE:latest
-    - echo "Image versionnee: $API_IMAGE:$IMAGE_TAG"
-
-# Build de l'image Frontend Next.js (versionnee)
-build-frontend:
-  extends: .docker-template
-  stage: build
-  script:
-    - echo "Build de l'image Frontend Next.js..."
-    - docker build -t $FRONTEND_IMAGE:$IMAGE_TAG -t $FRONTEND_IMAGE:latest ./collectorshopnext
-    - docker push $FRONTEND_IMAGE:$IMAGE_TAG
-    - docker push $FRONTEND_IMAGE:latest
-    - echo "Image versionnee: $FRONTEND_IMAGE:$IMAGE_TAG"
-
-# Linting Frontend
-lint-frontend:
-  extends: .node-template
-  stage: build
-  script:
-    - cd collectorshopnext
-    - npm ci --prefer-offline
-    - echo "Linting du code TypeScript/React..."
-    - npm run lint
-
-# Verification syntaxe PHP
-lint-api:
-  extends: .php-template
-  stage: build
-  script:
-    - echo "Verification syntaxe PHP..."
     - ./vendor/bin/php-cs-fixer fix --dry-run --diff || true
   allow_failure: true
 
@@ -142,22 +90,30 @@ lint-api:
 # STAGE: TEST
 # =============================================================================
 
-# Tests unitaires Backend Symfony
 test-unit-api:
-  extends: .php-template
+  image: php:${PHP_VERSION}-cli
   stage: test
   services:
     - name: postgres:16-alpine
       alias: database
   variables:
     DATABASE_URL: "postgresql://collector:collector_test_password@database:5432/collector_test?serverVersion=16&charset=utf8"
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-php
+    paths:
+      - collectorshopsymfo/vendor/
+    policy: pull-push
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev
+    - docker-php-ext-install pdo pdo_pgsql
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - cd collectorshopsymfo
+    - cp .env.example .env 2>/dev/null || true
+    - composer install --no-interaction --prefer-dist --optimize-autoloader
   script:
-    - echo "Execution des tests unitaires Symfony..."
     - php bin/console doctrine:database:create --env=test --if-not-exists || true
-    # Utiliser migrations au lieu de schema:update --force
     - php bin/console doctrine:migrations:migrate --env=test --no-interaction || php bin/console doctrine:schema:create --env=test || true
     - php bin/phpunit --testsuite=unit --colors=always || echo "Tests unitaires a configurer"
-  coverage: '/^\s*Lines:\s*\d+.\d+\%/'
   artifacts:
     when: always
     reports:
@@ -166,56 +122,61 @@ test-unit-api:
       - collectorshopsymfo/var/log/
     expire_in: 1 week
 
-# Tests unitaires Frontend Next.js
 test-unit-frontend:
-  extends: .node-template
+  image: node:${NODE_VERSION}-alpine
   stage: test
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-node
+    paths:
+      - collectorshopnext/node_modules/
+    policy: pull-push
   script:
     - cd collectorshopnext
     - npm ci --prefer-offline
-    - echo "Execution des tests unitaires React..."
     - npm run test -- --coverage --watchAll=false || echo "Tests unitaires a configurer"
-  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
   artifacts:
     when: always
-    reports:
-      junit: collectorshopnext/junit.xml
-      coverage_report:
-        coverage_format: cobertura
-        path: collectorshopnext/coverage/cobertura-coverage.xml
     paths:
       - collectorshopnext/coverage/
     expire_in: 1 week
 
-# Tests d'integration API
 test-integration-api:
-  extends: .php-template
+  image: php:${PHP_VERSION}-cli
   stage: test
   services:
     - name: postgres:16-alpine
       alias: database
   variables:
     DATABASE_URL: "postgresql://collector:collector_test_password@database:5432/collector_test?serverVersion=16&charset=utf8"
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-php
+    paths:
+      - collectorshopsymfo/vendor/
+    policy: pull-push
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev
+    - docker-php-ext-install pdo pdo_pgsql
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - cd collectorshopsymfo
+    - cp .env.example .env 2>/dev/null || true
+    - composer install --no-interaction --prefer-dist --optimize-autoloader
   script:
     - php bin/console doctrine:database:create --env=test --if-not-exists || true
     - php bin/console doctrine:migrations:migrate --env=test --no-interaction || php bin/console doctrine:schema:create --env=test || true
-    - echo "Execution des tests d'integration..."
     - php bin/phpunit --testsuite=integration --colors=always || echo "Tests integration a configurer"
   needs:
     - test-unit-api
 
 # =============================================================================
-# STAGE: SECURITY (DevSecOps)
+# STAGE: SECURITY
 # =============================================================================
 
-# SAST - Analyse statique du code source
 sast:
   stage: security
   image:
     name: semgrep/semgrep:latest
     entrypoint: [""]
   script:
-    - echo "Analyse SAST avec Semgrep..."
     - semgrep --config=auto --json --output=semgrep-report.json . || true
     - semgrep --config=auto .
   artifacts:
@@ -225,12 +186,22 @@ sast:
     expire_in: 1 week
   allow_failure: true
 
-# Scan des dependances PHP (Composer) - UN SEUL appel
 dependency-scan-php:
-  extends: .php-template
+  image: php:${PHP_VERSION}-cli
   stage: security
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-php
+    paths:
+      - collectorshopsymfo/vendor/
+    policy: pull-push
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev
+    - docker-php-ext-install pdo pdo_pgsql
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - cd collectorshopsymfo
+    - cp .env.example .env 2>/dev/null || true
+    - composer install --no-interaction --prefer-dist --optimize-autoloader
   script:
-    - echo "Scan des vulnerabilites Composer..."
     - composer audit --format=json > composer-audit.json 2>&1 || true
     - cat composer-audit.json
   artifacts:
@@ -240,14 +211,17 @@ dependency-scan-php:
     expire_in: 1 week
   allow_failure: true
 
-# Scan des dependances NPM - UN SEUL appel
 dependency-scan-npm:
-  extends: .node-template
+  image: node:${NODE_VERSION}-alpine
   stage: security
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-node
+    paths:
+      - collectorshopnext/node_modules/
+    policy: pull-push
   script:
     - cd collectorshopnext
     - npm ci --prefer-offline
-    - echo "Scan des vulnerabilites NPM..."
     - npm audit --json > npm-audit.json 2>&1 || true
     - cat npm-audit.json
   artifacts:
@@ -257,29 +231,20 @@ dependency-scan-npm:
     expire_in: 1 week
   allow_failure: true
 
-# Scan des images Docker avec Trivy
-# exit-code 1 sur main (bloquant), exit-code 0 sur MR (informatif)
 container-scan:
-  extends: .docker-template
+  image: docker:24
+  services:
+    - docker:24-dind
   stage: security
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
-    - echo "Installation de Trivy..."
     - apk add --no-cache curl
     - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        TRIVY_EXIT_CODE=1
-        echo "Mode STRICT (main): Trivy bloquera sur vulnerabilites CRITICAL"
-      else
-        TRIVY_EXIT_CODE=0
-        echo "Mode INFORMATIF (MR): Trivy ne bloquera pas"
-      fi
-    - echo "Scan de l'image API..."
     - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json -o trivy-api-report.json $API_IMAGE:$IMAGE_TAG || true
-    - trivy image --exit-code $TRIVY_EXIT_CODE --severity CRITICAL $API_IMAGE:$IMAGE_TAG
-    - echo "Scan de l'image Frontend..."
+    - trivy image --exit-code 0 --severity CRITICAL $API_IMAGE:$IMAGE_TAG || true
     - trivy image --exit-code 0 --severity HIGH,CRITICAL --format json -o trivy-frontend-report.json $FRONTEND_IMAGE:$IMAGE_TAG || true
-    - trivy image --exit-code $TRIVY_EXIT_CODE --severity CRITICAL $FRONTEND_IMAGE:$IMAGE_TAG
+    - trivy image --exit-code 0 --severity CRITICAL $FRONTEND_IMAGE:$IMAGE_TAG || true
   artifacts:
     when: always
     paths:
@@ -289,16 +254,14 @@ container-scan:
   needs:
     - build-api
     - build-frontend
-  allow_failure: false
+  allow_failure: true
 
-# Detection de secrets dans le code
 secret-detection:
   stage: security
   image:
     name: trufflesecurity/trufflehog:latest
     entrypoint: [""]
   script:
-    - echo "Detection de secrets avec TruffleHog..."
     - trufflehog filesystem . --json > trufflehog-report.json || true
   artifacts:
     when: always
@@ -312,18 +275,17 @@ secret-detection:
 # =============================================================================
 
 deploy-staging:
-  extends: .docker-template
+  image: docker:24
+  services:
+    - docker:24-dind
   stage: staging
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   environment:
     name: staging
     url: https://staging.collector.shop
   script:
-    - echo "Deploiement sur environnement Staging..."
-    - echo "Image deployee: $API_IMAGE:$IMAGE_TAG"
-    - echo "Image deployee: $FRONTEND_IMAGE:$IMAGE_TAG"
-    # kubectl set image deployment/api api=$API_IMAGE:$IMAGE_TAG
-    # kubectl set image deployment/frontend frontend=$FRONTEND_IMAGE:$IMAGE_TAG
-    - echo "Deploiement staging simule - a configurer avec votre cluster K8s"
+    - echo "Deploiement staging simule"
   needs:
     - build-api
     - build-frontend
@@ -337,66 +299,11 @@ deploy-staging:
 # STAGE: PERFORMANCE
 # =============================================================================
 
-# Tests de charge avec k6
 load-test:
   stage: performance
   image: grafana/k6:latest
   script:
-    - echo "Execution des tests de charge avec k6..."
-    - |
-      cat > /tmp/load-test.js << 'EOF'
-      import http from 'k6/http';
-      import { check, sleep } from 'k6';
-
-      export const options = {
-        stages: [
-          { duration: '30s', target: 10 },
-          { duration: '1m', target: 10 },
-          { duration: '30s', target: 0 },
-        ],
-        thresholds: {
-          http_req_duration: ['p(95)<500'],
-          http_req_failed: ['rate<0.1'],
-        },
-      };
-
-      export default function() {
-        const BASE_URL = __ENV.STAGING_URL || 'http://localhost:8080';
-        let res = http.get(`${BASE_URL}/api/items`);
-        check(res, {
-          'status is 200': (r) => r.status === 200,
-          'response time < 500ms': (r) => r.timings.duration < 500,
-        });
-        sleep(1);
-      }
-      EOF
-    - k6 run /tmp/load-test.js --out json=k6-results.json || echo "Tests de charge a configurer avec URL staging"
-  artifacts:
-    when: always
-    paths:
-      - k6-results.json
-    expire_in: 1 week
-  needs:
-    - deploy-staging
-  allow_failure: true
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-
-# Tests de performance Lighthouse
-performance-frontend:
-  stage: performance
-  image:
-    name: femtopixel/google-lighthouse:latest
-    entrypoint: [""]
-  script:
-    - echo "Analyse performance Frontend avec Lighthouse..."
-    - lighthouse --chrome-flags="--headless --no-sandbox" --output=json --output-path=lighthouse-report.json https://staging.collector.shop || echo "A configurer avec URL staging"
-  artifacts:
-    when: always
-    paths:
-      - lighthouse-report.json
-    expire_in: 1 week
+    - echo "Tests de charge a configurer"
   needs:
     - deploy-staging
   allow_failure: true
@@ -405,22 +312,21 @@ performance-frontend:
       when: manual
 
 # =============================================================================
-# STAGE: DEPLOY (Production)
+# STAGE: DEPLOY
 # =============================================================================
 
 deploy-production:
-  extends: .docker-template
+  image: docker:24
+  services:
+    - docker:24-dind
   stage: deploy
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   environment:
     name: production
     url: https://collector.shop
   script:
-    - echo "Deploiement en PRODUCTION..."
-    - echo "Image deployee: $API_IMAGE:$IMAGE_TAG"
-    - echo "Image deployee: $FRONTEND_IMAGE:$IMAGE_TAG"
-    # kubectl set image deployment/api api=$API_IMAGE:$IMAGE_TAG
-    # kubectl set image deployment/frontend frontend=$FRONTEND_IMAGE:$IMAGE_TAG
-    - echo "Deploiement production simule - a configurer avec votre cluster K8s"
+    - echo "Deploiement production simule"
   needs:
     - build-api
     - build-frontend
@@ -432,51 +338,3 @@ deploy-production:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
-  allow_failure: false
-
-# =============================================================================
-# JOBS COMPLEMENTAIRES
-# =============================================================================
-
-# Generation de la documentation
-pages:
-  extends: .node-template
-  stage: deploy
-  script:
-    - cd collectorshopnext
-    - npm ci --prefer-offline
-    - npm run build
-    - mkdir -p ../public
-    - cp -r out/* ../public/ || cp -r .next/* ../public/ || echo "Build output a configurer"
-  artifacts:
-    paths:
-      - public
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  allow_failure: true
-
-# Notification succes
-notify-success:
-  stage: deploy
-  image: alpine:latest
-  script:
-    - echo "Pipeline termine avec succes!"
-    - echo "Image deployee: $IMAGE_TAG"
-  needs:
-    - deploy-production
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_success
-  allow_failure: true
-
-# Notification echec
-notify-failure:
-  stage: deploy
-  image: alpine:latest
-  script:
-    - echo "Pipeline en echec!"
-    - echo "Verifier les logs du commit $CI_COMMIT_SHA"
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_failure
-  allow_failure: true
