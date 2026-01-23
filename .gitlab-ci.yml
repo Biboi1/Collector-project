@@ -40,7 +40,7 @@ variables:
 
   # Versions
   NODE_VERSION: "20"
-  PHP_VERSION: "8.2"
+  PHP_VERSION: "8.4"
 
 # -----------------------------------------------------------------------------
 # WORKFLOW - Controle quand le pipeline s'execute
