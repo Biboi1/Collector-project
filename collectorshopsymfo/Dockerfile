@@ -33,7 +33,7 @@ COPY . /var/www/html
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 
 # Install dependencies
-RUN composer install --no-interaction --optimize-autoloader --ignore-platform-reqs
+RUN composer install --no-interaction --optimize-autoloader
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \
