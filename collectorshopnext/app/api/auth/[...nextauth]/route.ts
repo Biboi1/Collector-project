@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 
 const handler = NextAuth({
     providers: [
+        // Keycloak Provider
         {
             id: "keycloak",
             name: "Keycloak",
@@ -31,19 +32,45 @@ const handler = NextAuth({
                     image: profile.picture,
                 };
             },
+        },
+        // Auth0 Provider
+        {
+            id: "auth0",
+            name: "Auth0",
+            type: "oauth",
+            clientId: process.env.AUTH0_CLIENT_ID!,
+            clientSecret: process.env.AUTH0_CLIENT_SECRET!,
+            wellKnown: `${process.env.AUTH0_ISSUER}/.well-known/openid-configuration`,
+            authorization: { params: { scope: "openid email profile" } },
+            idToken: true,
+            checks: ["pkce", "state"],
+            profile(profile) {
+                return {
+                    id: profile.sub,
+                    name: profile.name ?? profile.nickname,
+                    email: profile.email,
+                    image: profile.picture,
+                };
+            },
         }
     ],
+    pages: {
+        signIn: '/auth/signin',
+    },
     debug: true,
     callbacks: {
         async jwt({ token, account }) {
             if (account) {
                 token.accessToken = account.access_token;
+                token.provider = account.provider;
             }
             return token;
         },
         async session({ session, token }) {
             // @ts-ignore
             session.accessToken = token.accessToken;
+            // @ts-ignore
+            session.provider = token.provider;
             return session;
         },
     },

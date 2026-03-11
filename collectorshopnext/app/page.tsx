@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import { useSession, signIn, signOut } from "next-auth/react";
+import { useRouter } from 'next/navigation';
 import { apiClient, Item, CreateItemDto } from '@/lib/api';
 
 export default function Home() {
   const { data: session, status } = useSession();
+  const router = useRouter();
 
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
@@ -80,6 +82,10 @@ export default function Home() {
     setFormData({ name: '', description: '', price: 0 });
   };
 
+  const handleBuy = (item: Item) => {
+    router.push(`/payment?name=${encodeURIComponent(item.name)}&price=${item.price}`);
+  };
+
   if (status === "loading") {
     return <div className="p-8 text-center">Chargement de la session...</div>;
   }
@@ -96,7 +102,7 @@ export default function Home() {
 
           {!session ? (
               <button
-                  onClick={() => signIn("keycloak")}
+                  onClick={() => signIn()}
                   className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded transition"
               >
                 Se connecter pour gérer
@@ -210,6 +216,12 @@ export default function Home() {
                       <p className="text-xs text-gray-400 mt-1">
                         Créé le {new Date(item.createdAt).toLocaleDateString('fr-FR')}
                       </p>
+                      <button
+                        onClick={() => handleBuy(item)}
+                        className="mt-3 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 text-sm font-medium"
+                      >
+                        Acheter
+                      </button>
                     </div>
 
                     {/* Les boutons Modifier/Supprimer n'apparaissent QUE si on est connecté */}
