@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git ls-tree:*)",
+      "Bash(start \"\" \"C:\\\\Users\\\\cuvel\\\\Projet\\\\Collector\\\\devsecops-schema.html\")"
+    ]
+  }
+}

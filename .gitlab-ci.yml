@@ -74,7 +74,16 @@ lint-frontend:
   <<: *node_config
   stage: build
   script:
-    - cd collectorshopnext && npm ci --prefer-offline && npm run lint
+    - cd collectorshopnext
+    - npm ci --prefer-offline
+    - npm run lint
+
+lint-api:
+  <<: *php_config
+  stage: build
+  script:
+    - ./vendor/bin/php-cs-fixer fix --dry-run --diff || true
+  allow_failure: true
 
 # =============================================================================
 # TEST - Tests unitaires et integration
@@ -100,8 +109,15 @@ test-frontend:
   <<: *node_config
   stage: test
   script:
-    - cd collectorshopnext && npm ci --prefer-offline
-    - npm run test -- --watchAll=false || echo "Tests a configurer"
+    - cd collectorshopnext
+    - npm ci --prefer-offline
+    - npm run test -- --coverage --watchAll=false || echo "Tests a configurer"
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    paths:
+      - collectorshopnext/coverage/
+    expire_in: 1 week
 
 # =============================================================================
 # SECURITY - Scans de securite DevSecOps

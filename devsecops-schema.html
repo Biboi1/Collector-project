@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schema DevSecOps - Collector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: white;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+        .infinity-container {
+            position: relative;
+            width: 100%;
+            height: 700px;
+            margin: 0 auto;
+        }
+        .phase {
+            position: absolute;
+            width: 140px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+        .phase:hover {
+            transform: scale(1.05);
+        }
+        .phase-icon {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-size: 1.8rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .phase-title {
+            font-weight: bold;
+            font-size: 1rem;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .phase-techs {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 10px;
+            font-size: 0.75rem;
+            line-height: 1.6;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .phase-techs span {
+            display: block;
+            padding: 2px 0;
+        }
+
+        /* Couleurs par phase */
+        .plan .phase-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
+        .code .phase-icon { background: linear-gradient(135deg, #11998e, #38ef7d); }
+        .build .phase-icon { background: linear-gradient(135deg, #fc4a1a, #f7b733); }
+        .test .phase-icon { background: linear-gradient(135deg, #00d4ff, #0099ff); }
+        .release .phase-icon { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .deploy .phase-icon { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+        .operate .phase-icon { background: linear-gradient(135deg, #fa709a, #fee140); }
+        .monitor .phase-icon { background: linear-gradient(135deg, #a8edea, #fed6e3); color: #333; }
+
+        /* Security au centre */
+        .security-center {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 280px;
+            text-align: center;
+            z-index: 10;
+        }
+        .security-box {
+            background: linear-gradient(135deg, #ff416c, #ff4b2b);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(255, 65, 108, 0.4);
+        }
+        .security-box h3 {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .security-techs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .security-tech {
+            background: rgba(255,255,255,0.2);
+            padding: 8px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+        .security-tech small {
+            display: block;
+            opacity: 0.8;
+            font-size: 0.65rem;
+        }
+
+        /* Infinity SVG */
+        .infinity-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Labels DEV / OPS */
+        .label-dev, .label-ops {
+            position: absolute;
+            font-size: 1.5rem;
+            font-weight: bold;
+            letter-spacing: 3px;
+            opacity: 0.3;
+        }
+        .label-dev {
+            top: 80px;
+            left: 25%;
+            transform: translateX(-50%);
+            color: #38ef7d;
+        }
+        .label-ops {
+            top: 80px;
+            right: 25%;
+            transform: translateX(50%);
+            color: #00d4ff;
+        }
+
+        /* Positionnement des phases en forme de 8 */
+        .plan { top: 150px; left: 5%; }
+        .code { top: 50px; left: 22%; }
+        .build { top: 50px; left: 39%; }
+        .test { top: 150px; left: 56%; }
+
+        .release { top: 480px; left: 56%; }
+        .deploy { top: 580px; left: 39%; }
+        .operate { top: 580px; left: 22%; }
+        .monitor { top: 480px; left: 5%; }
+
+        /* Légende */
+        .legend {
+            margin-top: 40px;
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .legend-dot.implemented { background: #38ef7d; }
+        .legend-dot.partial { background: #f7b733; }
+        .legend-dot.planned { background: #667eea; }
+
+        /* Export button */
+        .export-btn {
+            display: block;
+            margin: 30px auto;
+            padding: 15px 40px;
+            font-size: 1rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        /* Arrows animation */
+        @keyframes flow {
+            0% { stroke-dashoffset: 0; }
+            100% { stroke-dashoffset: -30; }
+        }
+        .flow-arrow {
+            stroke-dasharray: 10, 5;
+            animation: flow 1s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>DevSecOps Pipeline</h1>
+        <p class="subtitle">Projet Collector - Technologies en place</p>
+
+        <div class="infinity-container" id="schema">
+            <!-- SVG Infinity shape -->
+            <svg class="infinity-svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet">
+                <!-- Boucle gauche (DEV) -->
+                <path d="M 500,250
+                         C 500,100 350,50 250,50
+                         C 100,50 50,150 50,250
+                         C 50,350 100,450 250,450
+                         C 350,450 500,400 500,250"
+                      fill="none"
+                      stroke="url(#gradient-dev)"
+                      stroke-width="3"
+                      class="flow-arrow"/>
+
+                <!-- Boucle droite (OPS) -->
+                <path d="M 500,250
+                         C 500,400 650,450 750,450
+                         C 900,450 950,350 950,250
+                         C 950,150 900,50 750,50
+                         C 650,50 500,100 500,250"
+                      fill="none"
+                      stroke="url(#gradient-ops)"
+                      stroke-width="3"
+                      class="flow-arrow"/>
+
+                <!-- Gradients -->
+                <defs>
+                    <linearGradient id="gradient-dev" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#667eea"/>
+                        <stop offset="50%" style="stop-color:#38ef7d"/>
+                        <stop offset="100%" style="stop-color:#f7b733"/>
+                    </linearGradient>
+                    <linearGradient id="gradient-ops" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#00d4ff"/>
+                        <stop offset="50%" style="stop-color:#f5576c"/>
+                        <stop offset="100%" style="stop-color:#fee140"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+
+            <!-- Labels -->
+            <div class="label-dev">DEV</div>
+            <div class="label-ops">OPS</div>
+
+            <!-- PLAN -->
+            <div class="phase plan">
+                <div class="phase-icon">&#128221;</div>
+                <div class="phase-title">Plan</div>
+                <div class="phase-techs">
+                    <span>GitLab Issues</span>
+                    <span>GitHub Issues</span>
+                    <span>Git Flow</span>
+                </div>
+            </div>
+
+            <!-- CODE -->
+            <div class="phase code">
+                <div class="phase-icon">&#128187;</div>
+                <div class="phase-title">Code</div>
+                <div class="phase-techs">
+                    <span>Git</span>
+                    <span>TypeScript 5</span>
+                    <span>PHP 8.4</span>
+                    <span>React 19</span>
+                    <span>Symfony 7.2</span>
+                </div>
+            </div>
+
+            <!-- BUILD -->
+            <div class="phase build">
+                <div class="phase-icon">&#128295;</div>
+                <div class="phase-title">Build</div>
+                <div class="phase-techs">
+                    <span>Docker 24</span>
+                    <span>Docker Compose</span>
+                    <span>npm / Composer</span>
+                    <span>Multi-stage</span>
+                </div>
+            </div>
+
+            <!-- TEST -->
+            <div class="phase test">
+                <div class="phase-icon">&#129514;</div>
+                <div class="phase-title">Test</div>
+                <div class="phase-techs">
+                    <span>ESLint 9</span>
+                    <span>PHPUnit</span>
+                    <span>Jest</span>
+                    <span>k6 (load)</span>
+                </div>
+            </div>
+
+            <!-- SECURITY CENTER -->
+            <div class="security-center">
+                <div class="security-box">
+                    <h3>&#128274; SECURITY</h3>
+                    <div class="security-techs">
+                        <div class="security-tech">
+                            <strong>Semgrep</strong>
+                            <small>SAST</small>
+                        </div>
+                        <div class="security-tech">
+                            <strong>Trivy</strong>
+                            <small>Container Scan</small>
+                        </div>
+                        <div class="security-tech">
+                            <strong>TruffleHog</strong>
+                            <small>Secrets</small>
+                        </div>
+                        <div class="security-tech">
+                            <strong>Audit</strong>
+                            <small>npm + composer</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RELEASE -->
+            <div class="phase release">
+                <div class="phase-icon">&#128230;</div>
+                <div class="phase-title">Release</div>
+                <div class="phase-techs">
+                    <span>GitLab CI/CD</span>
+                    <span>GitHub Actions</span>
+                    <span>Versioning</span>
+                </div>
+            </div>
+
+            <!-- DEPLOY -->
+            <div class="phase deploy">
+                <div class="phase-icon">&#128640;</div>
+                <div class="phase-title">Deploy</div>
+                <div class="phase-techs">
+                    <span>GitLab Registry</span>
+                    <span>GitHub GHCR</span>
+                    <span>Staging / Prod</span>
+                    <span>Kubernetes</span>
+                </div>
+            </div>
+
+            <!-- OPERATE -->
+            <div class="phase operate">
+                <div class="phase-icon">&#9881;</div>
+                <div class="phase-title">Operate</div>
+                <div class="phase-techs">
+                    <span>Docker</span>
+                    <span>Apache 2.4</span>
+                    <span>PostgreSQL 16</span>
+                    <span>Node 20</span>
+                </div>
+            </div>
+
+            <!-- MONITOR -->
+            <div class="phase monitor">
+                <div class="phase-icon">&#128200;</div>
+                <div class="phase-title">Monitor</div>
+                <div class="phase-techs">
+                    <span>Prometheus</span>
+                    <span>Grafana</span>
+                    <span>Sentry</span>
+                    <span>ELK Stack</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Légende -->
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-dot implemented"></div>
+                <span>En place</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot partial"></div>
+                <span>Partiel</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot planned"></div>
+                <span>Recommande</span>
+            </div>
+        </div>
+
+        <button class="export-btn" onclick="exportImage()">Exporter en PNG</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        function exportImage() {
+            const element = document.getElementById('schema');
+            html2canvas(element, {
+                backgroundColor: '#1a1a2e',
+                scale: 2
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'devsecops-collector.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
