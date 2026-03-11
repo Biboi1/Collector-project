@@ -32,8 +32,7 @@ services:
 
       # Connexion Base de données
       KC_DB: postgres
-      # Note: 'database' est le nom du service défini plus haut
-      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_URL: jdbc:postgresql://database:5432/collector
       KC_DB_USERNAME: ${POSTGRES_USER:-collector}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-collector}
 
@@ -41,7 +40,7 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
     ports:
-      - "8081:8080" # Mappé sur 8081 car 8080 est pris par l'API Symfony
+      - "8081:8080"
     depends_on:
       database:
         condition: service_healthy
@@ -78,8 +77,8 @@ services:
       dockerfile: Dockerfile
     container_name: collector_frontend
     restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    env_file:
+          - .env
     volumes:
       - ./collectorshopnext:/app
       - /app/node_modules

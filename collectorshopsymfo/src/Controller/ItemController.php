@@ -32,7 +32,7 @@ class ItemController extends AbstractController
         ]);
     }
 
-    #[Route('/{id}', name: 'api_items_show', methods: ['GET'])]
+    #[Route('/{id}', name: 'api_items_show', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function show(int $id): JsonResponse
     {
         $item = $this->itemRepository->find($id);
@@ -75,7 +75,7 @@ class ItemController extends AbstractController
         );
     }
 
-    #[Route('/{id}', name: 'api_items_update', methods: ['PUT'])]
+    #[Route('/{id}', name: 'api_items_update', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function update(int $id, Request $request): JsonResponse
     {
         $item = $this->itemRepository->find($id);
@@ -114,7 +114,7 @@ class ItemController extends AbstractController
         return $this->json(['data' => $item->toArray(), 'message' => 'Item updated successfully']);
     }
 
-    #[Route('/{id}', name: 'api_items_delete', methods: ['DELETE'])]
+    #[Route('/{id}', name: 'api_items_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id): JsonResponse
     {
         $item = $this->itemRepository->find($id);
