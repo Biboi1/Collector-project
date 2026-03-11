@@ -20,6 +20,33 @@ services:
       timeout: 5s
       retries: 5
 
+  # Keycloak (Identity Provider)
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: collector_keycloak
+    command: start-dev
+    environment:
+      # Admin Console
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+
+      # Connexion Base de données
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/collector
+      KC_DB_USERNAME: ${POSTGRES_USER:-collector}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-collector}
+
+      # Activation des metrics et healthcheck
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    ports:
+      - "8081:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - collector_network
+
   # Symfony API Backend
   api:
     build:
@@ -50,8 +77,8 @@ services:
       dockerfile: Dockerfile
     container_name: collector_frontend
     restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    env_file:
+          - .env
     volumes:
       - ./collectorshopnext:/app
       - /app/node_modules
