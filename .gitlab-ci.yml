@@ -38,7 +38,7 @@ workflow:
     paths: [collectorshopnext/node_modules/]
 
 .php_config: &php_config
-  image: php:8.2-cli
+  image: php:8.4-cli
   cache:
     key: php-$CI_COMMIT_REF_SLUG
     paths: [collectorshopsymfo/vendor/]
